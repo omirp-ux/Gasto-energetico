@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0a0f1e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="GastoCalórico"/>
+<title>Gasto Energético</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.10);
+    --gold: #c9a84c;
+    --gold-light: #e4c06e;
+    --gold-dim: rgba(201,168,76,0.15);
+    --text: #e8dcc8;
+    --muted: rgba(255,255,255,0.38);
+    --danger: #e05c5c;
+    --success: #5cce8a;
+    --nav-h: 64px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;min-height:100vh;overflow-x:hidden}
+  
+  /* ── LAYOUT ── */
+  #app{display:flex;flex-direction:column;min-height:100vh}
+  #screen{flex:1;overflow-y:auto;padding:1.5rem 1rem 5rem;max-width:480px;margin:0 auto;width:100%}
+  
+  /* ── NAV ── */
+  nav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--nav-h) + var(--safe-bottom));background:#0d1326;border-top:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-around;padding-top:0.5rem;z-index:100}
+  .nav-btn{background:none;border:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:0.25rem 1rem;transition:color .2s}
+  .nav-btn.active{color:var(--gold)}
+  .nav-btn svg{width:22px;height:22px}
+  .nav-btn span{font-size:0.6rem;letter-spacing:.08em;text-transform:uppercase}
+
+  /* ── HEADER ── */
+  .page-header{text-align:center;margin-bottom:2rem}
+  .page-label{color:var(--gold);font-size:.65rem;letter-spacing:.22em;text-transform:uppercase;margin-bottom:.5rem}
+  .page-title{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;line-height:1.1}
+  .page-sub{color:var(--muted);font-size:.7rem;margin-top:.5rem;letter-spacing:.04em;line-height:1.5}
+
+  /* ── CARD ── */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1.25rem}
+  .card+.card{margin-top:1rem}
+
+  /* ── FORM ── */
+  label.lbl{display:block;color:var(--muted);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.35rem}
+  input,select{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:3px;color:var(--text);padding:.6rem .9rem;width:100%;font-family:'DM Mono',monospace;font-size:.9rem;outline:none;transition:border .2s;-webkit-appearance:none;appearance:none}
+  input:focus,select:focus{border-color:var(--gold)}
+  select option{background:#0d1526}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+  .field{margin-bottom:1rem}
+  
+  /* ── TOGGLE ── */
+  .toggle-row{display:flex;gap:.4rem;margin-bottom:.5rem}
+  .tgl{background:none;border:1px solid var(--border);color:var(--muted);padding:.28rem .75rem;font-family:'DM Mono',monospace;font-size:.68rem;cursor:pointer;border-radius:3px;transition:all .2s}
+  .tgl.on{border-color:var(--gold);color:var(--gold);background:var(--gold-dim)}
+
+  /* ── BUTTON ── */
+  .btn{background:var(--gold);color:#0a0f1e;border:none;padding:.85rem;font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;cursor:pointer;letter-spacing:.07em;transition:all .2s;border-radius:3px;width:100%}
+  .btn:active{background:var(--gold-light);transform:scale(.98)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn-outline{background:none;border:1px solid var(--border);color:var(--muted);padding:.5rem .9rem;font-family:'DM Mono',monospace;font-size:.72rem;cursor:pointer;border-radius:3px;transition:all .2s}
+  .btn-outline:active{border-color:var(--gold);color:var(--gold)}
+  .btn-danger{background:none;border:1px solid rgba(224,92,92,.3);color:var(--danger);padding:.4rem .8rem;font-family:'DM Mono',monospace;font-size:.65rem;cursor:pointer;border-radius:3px;transition:all .2s}
+  .btn-danger:active{background:rgba(224,92,92,.1)}
+
+  /* ── RESULT ── */
+  .result-hero{text-align:center;padding:1rem 0}
+  .result-num{font-family:'Playfair Display',serif;font-size:3.5rem;font-weight:900;color:var(--gold);line-height:1}
+  .result-unit{color:var(--muted);font-size:.75rem;margin-top:.2rem}
+  .result-sub{color:rgba(255,255,255,.25);font-size:.7rem;margin-top:.2rem}
+  .step-row{display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.75rem}
+  .step-row:last-child{border-bottom:none}
+  .step-lbl{color:var(--muted)}
+  .step-val{color:var(--text)}
+  .divider{border:none;border-top:1px solid rgba(255,255,255,.07);margin:.75rem 0}
+
+  /* ── HISTORY ── */
+  .period-tabs{display:flex;gap:.4rem;margin-bottom:1.25rem;overflow-x:auto;padding-bottom:.25rem}
+  .period-tab{background:none;border:1px solid var(--border);color:var(--muted);padding:.4rem 1rem;font-family:'DM Mono',monospace;font-size:.68rem;cursor:pointer;border-radius:20px;white-space:nowrap;transition:all .2s;flex-shrink:0}
+  .period-tab.on{background:var(--gold-dim);border-color:var(--gold);color:var(--gold)}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:1.25rem}
+  .stat-box{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1rem;text-align:center}
+  .stat-num{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--gold)}
+  .stat-lbl{color:var(--muted);font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;margin-top:.2rem}
+
+  .entry-card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:.9rem 1rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.75rem}
+  .entry-date{flex:1}
+  .entry-date-main{font-size:.8rem;color:var(--text)}
+  .entry-date-sub{font-size:.62rem;color:var(--muted)}
+  .entry-kcal{text-align:right}
+  .entry-kcal-num{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold);font-weight:700}
+  .entry-kcal-unit{font-size:.6rem;color:var(--muted)}
+  .entry-tag{font-size:.58rem;background:var(--gold-dim);color:var(--gold);padding:.15rem .45rem;border-radius:10px;margin-top:.2rem;display:inline-block}
+
+  .empty-state{text-align:center;padding:3rem 1rem;color:var(--muted)}
+  .empty-icon{font-size:2.5rem;margin-bottom:.75rem}
+  .empty-state p{font-size:.78rem;line-height:1.6}
+
+  .bar-wrap{margin-top:1rem}
+  .bar-row{margin-bottom:.6rem}
+  .bar-header{display:flex;justify-content:space-between;margin-bottom:.2rem;font-size:.65rem;color:var(--muted)}
+  .bar-track{background:rgba(255,255,255,.06);border-radius:2px;height:6px;overflow:hidden}
+  .bar-fill{background:linear-gradient(90deg,var(--gold),var(--gold-light));height:100%;border-radius:2px;transition:width .6s}
+
+  /* ── TOAST ── */
+  #toast{position:fixed;bottom:calc(var(--nav-h) + 1rem + var(--safe-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:#1a2540;border:1px solid var(--gold);color:var(--text);padding:.6rem 1.25rem;border-radius:20px;font-size:.75rem;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;z-index:200}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ── INSTALL BANNER ── */
+  #install-banner{display:none;background:var(--gold-dim);border:1px solid var(--gold);border-radius:4px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.72rem;color:var(--gold);align-items:center;gap:.75rem}
+  #install-banner button{background:var(--gold);color:#0a0f1e;border:none;padding:.35rem .75rem;border-radius:3px;font-family:'DM Mono',monospace;font-size:.68rem;cursor:pointer;font-weight:500}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="screen"></div>
+  <nav>
+    <button class="nav-btn active" id="nav-calc" onclick="showPage('calc')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+      <span>Calcular</span>
+    </button>
+    <button class="nav-btn" id="nav-hist" onclick="showPage('hist')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Histórico</span>
+    </button>
+    <button class="nav-btn" id="nav-stats" onclick="showPage('stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>
+      <span>Resumo</span>
+    </button>
+  </nav>
+</div>
+<div id="toast"></div>
+
+<script>
+// ── STORAGE ──────────────────────────────────────────────
+const STORE_KEY = 'ge_records_v1';
+const PREFS_KEY = 'ge_prefs_v1';
+
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
+}
+function saveRecords(r) { localStorage.setItem(STORE_KEY, JSON.stringify(r)); }
+function loadPrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { return {}; }
+}
+function savePrefs(p) { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); }
+
+let records = loadRecords();
+let prefs = loadPrefs();
+let currentPage = 'calc';
+let calcResult = null;
+
+// ── TOAST ─────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── PAGES ─────────────────────────────────────────────────
+function showPage(page) {
+  currentPage = page;
+  ['calc','hist','stats'].forEach(p => {
+    document.getElementById('nav-'+p).classList.toggle('active', p === page);
+  });
+  const s = document.getElementById('screen');
+  if (page === 'calc') renderCalc(s);
+  else if (page === 'hist') renderHist(s);
+  else renderStats(s);
+  s.scrollTop = 0;
+}
+
+// ── CALC PAGE ─────────────────────────────────────────────
+function renderCalc(s) {
+  const p = prefs;
+  s.innerHTML = `
+    <div id="install-banner">
+      <span>📲 Instale como app no seu celular</span>
+      <button id="install-btn">Instalar</button>
+    </div>
+    <div class="page-header">
+      <div class="page-label">Modelo 1 — Tabela 2</div>
+      <div class="page-title">Gasto Energético</div>
+      <div class="page-sub">EE = 0,051 + 0,164×(HR<sub>exercício</sub> − HR<sub>repouso</sub>) − 2,271×S + 0,075×W − 0,009×HR<sub>repouso</sub></div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label class="lbl">Sexo (S)</label>
+        <select id="f-sex">
+          <option value="1" ${(p.sex||'1')==='1'?'selected':''}>Masculino (S = 1)</option>
+          <option value="2" ${p.sex==='2'?'selected':''}>Feminino (S = 2)</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label class="lbl">Peso — W (kg)</label>
+          <input type="number" id="f-weight" placeholder="ex: 75" value="${p.weight||''}" inputmode="decimal"/>
+        </div>
+        <div class="field">
+          <label class="lbl">FC Repouso — HRrest</label>
+          <input type="number" id="f-hrrest" placeholder="ex: 60" value="${p.hrrest||''}" inputmode="numeric"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">❤️ FC durante o Exercício — HR<sub>exercício</sub> (bpm)</label>
+        <input type="number" id="f-hrexe" placeholder="ex: 145" value="${p.hrexe||''}" inputmode="numeric"/>
+        <div style="color:var(--muted);font-size:.62rem;margin-top:.35rem;line-height:1.5">FC medida durante a atividade (variável dinâmica do modelo)</div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">⏱ Duração da Atividade (minutos)</label>
+        <input type="number" id="f-mins" placeholder="ex: 45" value="${p.mins||''}" inputmode="numeric"/>
+      </div>
+
+      <div class="field">
+        <label class="lbl">📝 Atividade (opcional)</label>
+        <input type="text" id="f-activity" placeholder="ex: Caminhada, Corrida, Ciclismo..." value="${p.activity||''}"/>
+      </div>
+
+      <button class="btn" onclick="doCalc()">Calcular Gasto Energético</button>
+    </div>
+
+    <div id="result-area"></div>
+  `;
+  // Install banner
+  if (window._deferredInstall) {
+    document.getElementById('install-banner').style.display = 'flex';
+    document.getElementById('install-btn').onclick = () => {
+      window._deferredInstall.prompt();
+      window._deferredInstall.userChoice.then(() => {
+        document.getElementById('install-banner').style.display = 'none';
+      });
+    };
+  }
+
+  if (calcResult) renderResult();
+}
+
+
+
+function getFormValues() {
+  const sex = parseFloat(document.getElementById('f-sex')?.value);
+  const weight = parseFloat(document.getElementById('f-weight')?.value);
+  const hrrest = parseFloat(document.getElementById('f-hrrest')?.value);
+  const hrexe = parseFloat(document.getElementById('f-hrexe')?.value);
+  const mins = parseFloat(document.getElementById('f-mins')?.value);
+  const activity = document.getElementById('f-activity')?.value?.trim() || '';
+  return { sex, weight, hrrest, hrexe, mins, activity };
+}
+
+function doCalc() {
+  // Save prefs
+  const sex = document.getElementById('f-sex')?.value;
+  const weight = document.getElementById('f-weight')?.value;
+  const hrrest = document.getElementById('f-hrrest')?.value;
+  const hrexe = document.getElementById('f-hrexe')?.value;
+  const mins = document.getElementById('f-mins')?.value;
+  const activity = document.getElementById('f-activity')?.value?.trim();
+  Object.assign(prefs, { sex, weight, hrrest, hrexe, mins, activity });
+  savePrefs(prefs);
+
+  const v = getFormValues();
+  if (!v.weight || !v.hrrest || !v.hrexe || isNaN(v.hrexe)) {
+    toast('⚠️ Preencha todos os campos obrigatórios'); return;
+  }
+  if (v.hrexe <= v.hrrest) {
+    toast('⚠️ FC exercício deve ser maior que FC repouso'); return;
+  }
+  if (!v.mins || v.mins <= 0) {
+    toast('⚠️ Informe a duração da atividade em minutos'); return;
+  }
+
+  const HRres = v.hrexe - v.hrrest;
+  const EE_min = 0.051 + 0.164 * HRres - 2.271 * v.sex + 0.075 * v.weight - 0.009 * v.hrrest;
+  const totalKcal = EE_min * v.mins;
+
+  calcResult = { EE_min, totalKcal, HRres, hrexe: v.hrexe, hrrest: v.hrrest, weight: v.weight, sex: v.sex, mins: v.mins, activity: v.activity };
+  renderResult();
+
+  document.getElementById('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderResult() {
+  const r = calcResult;
+  if (!r) return;
+  const area = document.getElementById('result-area');
+  if (!area) return;
+  area.innerHTML = `
+    <div class="card" style="margin-top:1rem;border-color:rgba(201,168,76,.3)">
+      <div class="result-hero">
+        <div style="color:var(--muted);font-size:.65rem;letter-spacing:.18em;text-transform:uppercase;margin-bottom:.3rem">Gasto Total</div>
+        <div class="result-num">${r.totalKcal.toFixed(0)}</div>
+        <div class="result-unit">kcal em ${r.mins} min</div>
+        <div class="result-sub">${r.EE_min.toFixed(3)} kcal/min · ${(r.totalKcal/r.mins*60).toFixed(1)} kcal/h</div>
+      </div>
+      <hr class="divider"/>
+      <div style="font-size:.65rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem">Detalhamento</div>
+      <div class="step-row"><span class="step-lbl">HRres = HR<sub>exercício</sub> − HR<sub>repouso</sub></span><span class="step-val">${r.hrexe} − ${r.hrrest} = ${r.HRres} bpm</span></div>
+      <div class="step-row"><span class="step-lbl">0,164 × ${r.HRres}</span><span class="step-val">${(0.164*r.HRres).toFixed(3)}</span></div>
+      <div class="step-row"><span class="step-lbl">2,271 × ${r.sex} (S)</span><span class="step-val">${(2.271*r.sex).toFixed(3)}</span></div>
+      <div class="step-row"><span class="step-lbl">0,075 × ${r.weight} (W)</span><span class="step-val">${(0.075*r.weight).toFixed(3)}</span></div>
+      <div class="step-row"><span class="step-lbl">0,009 × ${r.hrrest}</span><span class="step-val">${(0.009*r.hrrest).toFixed(3)}</span></div>
+      <div class="step-row" style="border-top:1px solid rgba(201,168,76,.25);margin-top:.4rem;padding-top:.55rem">
+        <span style="color:var(--gold);font-size:.78rem">EE (kcal/min)</span>
+        <span style="color:var(--gold)">${r.EE_min.toFixed(4)}</span>
+      </div>
+      <hr class="divider"/>
+      <button class="btn" onclick="saveRecord()">💾 Salvar no Histórico</button>
+    </div>`;
+}
+
+function saveRecord() {
+  const r = calcResult;
+  if (!r) return;
+  const rec = {
+    id: Date.now(),
+    ts: new Date().toISOString(),
+    kcal: parseFloat(r.totalKcal.toFixed(2)),
+    kcalMin: parseFloat(r.EE_min.toFixed(4)),
+    mins: r.mins,
+    activity: r.activity || '',
+    sex: r.sex, weight: r.weight, hrrest: r.hrrest, hrexe: r.hrexe
+  };
+  records.unshift(rec);
+  saveRecords(records);
+  toast('✅ Salvo no histórico!');
+  calcResult = null;
+  renderCalc(document.getElementById('screen'));
+}
+
+// ── HISTORY PAGE ──────────────────────────────────────────
+let histPeriod = 'day';
+
+function renderHist(s) {
+  s.innerHTML = `
+    <div class="page-header">
+      <div class="page-label">Registros</div>
+      <div class="page-title">Histórico</div>
+    </div>
+    <div class="period-tabs">
+      <button class="period-tab ${histPeriod==='day'?'on':''}" onclick="setHistPeriod('day')">Hoje</button>
+      <button class="period-tab ${histPeriod==='week'?'on':''}" onclick="setHistPeriod('week')">Esta Semana</button>
+      <button class="period-tab ${histPeriod==='month'?'on':''}" onclick="setHistPeriod('month')">Este Mês</button>
+      <button class="period-tab ${histPeriod==='year'?'on':''}" onclick="setHistPeriod('year')">Este Ano</button>
+      <button class="period-tab ${histPeriod==='all'?'on':''}" onclick="setHistPeriod('all')">Todos</button>
+    </div>
+    <div id="hist-list"></div>`;
+  renderHistList();
+}
+
+function setHistPeriod(p) {
+  histPeriod = p;
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('on'));
+  event.target.classList.add('on');
+  renderHistList();
+}
+
+function filterRecords(period) {
+  const now = new Date();
+  return records.filter(r => {
+    const d = new Date(r.ts);
+    if (period === 'day') return d.toDateString() === now.toDateString();
+    if (period === 'week') {
+      const start = new Date(now); start.setDate(now.getDate() - now.getDay());
+      start.setHours(0,0,0,0);
+      return d >= start;
+    }
+    if (period === 'month') return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
+    if (period === 'year') return d.getFullYear()===now.getFullYear();
+    return true;
+  });
+}
+
+function renderHistList() {
+  const list = document.getElementById('hist-list');
+  if (!list) return;
+  const filtered = filterRecords(histPeriod);
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><p>Nenhum registro neste período.<br/>Calcule e salve uma atividade!</p></div>`;
+    return;
+  }
+  const totalKcal = filtered.reduce((s,r) => s+r.kcal, 0);
+  list.innerHTML = `
+    <div class="card" style="margin-bottom:1rem;text-align:center">
+      <div style="color:var(--muted);font-size:.62rem;text-transform:uppercase;letter-spacing:.1em">Total do Período</div>
+      <div style="font-family:'Playfair Display',serif;font-size:2.4rem;font-weight:900;color:var(--gold)">${totalKcal.toFixed(0)}</div>
+      <div style="color:var(--muted);font-size:.7rem">kcal · ${filtered.length} atividade${filtered.length>1?'s':''}</div>
+    </div>
+    ${filtered.map(r => `
+      <div class="entry-card">
+        <div class="entry-date">
+          <div class="entry-date-main">${fmtDate(r.ts)}</div>
+          <div class="entry-date-sub">${fmtTime(r.ts)} · ${r.mins} min</div>
+          ${r.activity ? `<span class="entry-tag">${r.activity}</span>` : ''}
+        </div>
+        <div class="entry-kcal">
+          <div class="entry-kcal-num">${r.kcal.toFixed(0)}</div>
+          <div class="entry-kcal-unit">kcal</div>
+          <button class="btn-danger" onclick="deleteRecord(${r.id})" style="margin-top:.35rem">✕</button>
+        </div>
+      </div>`).join('')}`;
+}
+
+function deleteRecord(id) {
+  if (!confirm('Excluir este registro?')) return;
+  records = records.filter(r => r.id !== id);
+  saveRecords(records);
+  renderHistList();
+  toast('🗑️ Registro removido');
+}
+
+// ── STATS PAGE ────────────────────────────────────────────
+function renderStats(s) {
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const weekStart = new Date(now); weekStart.setDate(now.getDate() - now.getDay()); weekStart.setHours(0,0,0,0);
+  
+  const sum = arr => arr.reduce((a,r) => a+r.kcal, 0);
+  const todayRecs = records.filter(r => new Date(r.ts).toDateString()===todayStr);
+  const weekRecs = records.filter(r => new Date(r.ts)>=weekStart);
+  const monthRecs = records.filter(r => { const d=new Date(r.ts); return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear(); });
+  const yearRecs = records.filter(r => new Date(r.ts).getFullYear()===now.getFullYear());
+
+  // Last 7 days bar chart
+  const days7 = [];
+  for (let i=6;i>=0;i--) {
+    const d = new Date(now); d.setDate(now.getDate()-i); d.setHours(0,0,0,0);
+    const de = new Date(d); de.setDate(d.getDate()+1);
+    const kcal = sum(records.filter(r => { const t=new Date(r.ts); return t>=d&&t<de; }));
+    days7.push({ label: ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()], kcal });
+  }
+  const maxKcal = Math.max(...days7.map(d=>d.kcal), 1);
+
+  // Monthly bars (last 6 months)
+  const months6 = [];
+  for (let i=5;i>=0;i--) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const de = new Date(d.getFullYear(), d.getMonth()+1, 1);
+    const kcal = sum(records.filter(r => { const t=new Date(r.ts); return t>=d&&t<de; }));
+    months6.push({ label: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][d.getMonth()], kcal });
+  }
+  const maxMKcal = Math.max(...months6.map(d=>d.kcal), 1);
+
+  s.innerHTML = `
+    <div class="page-header">
+      <div class="page-label">Análise</div>
+      <div class="page-title">Resumo</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num">${sum(todayRecs).toFixed(0)}</div>
+        <div class="stat-lbl">kcal Hoje</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">${sum(weekRecs).toFixed(0)}</div>
+        <div class="stat-lbl">kcal Semana</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">${sum(monthRecs).toFixed(0)}</div>
+        <div class="stat-lbl">kcal Mês</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">${(sum(yearRecs)/1000).toFixed(1)}k</div>
+        <div class="stat-lbl">kcal Ano</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-size:.65rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">Últimos 7 Dias</div>
+      <div class="bar-wrap">
+        ${days7.map(d=>`
+          <div class="bar-row">
+            <div class="bar-header"><span>${d.label}</span><span>${d.kcal.toFixed(0)} kcal</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(d.kcal/maxKcal*100).toFixed(1)}%"></div></div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-size:.65rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">Últimos 6 Meses</div>
+      <div class="bar-wrap">
+        ${months6.map(m=>`
+          <div class="bar-row">
+            <div class="bar-header"><span>${m.label}</span><span>${m.kcal.toFixed(0)} kcal</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(m.kcal/maxMKcal*100).toFixed(1)}%"></div></div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:.65rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">Estatísticas Gerais</div>
+      <div class="step-row"><span class="step-lbl">Total de atividades</span><span class="step-val">${records.length}</span></div>
+      <div class="step-row"><span class="step-lbl">Total de minutos</span><span class="step-val">${records.reduce((a,r)=>a+r.mins,0).toFixed(0)} min</span></div>
+      <div class="step-row"><span class="step-lbl">Média kcal/atividade</span><span class="step-val">${records.length ? (sum(records)/records.length).toFixed(0) : 0} kcal</span></div>
+      <div class="step-row"><span class="step-lbl">Total acumulado</span><span class="step-val">${(sum(records)/1000).toFixed(2)} Mcal</span></div>
+    </div>
+
+    ${records.length>0 ? `
+    <div style="text-align:center;margin-top:1.5rem">
+      <button class="btn-outline" onclick="clearAll()">🗑️ Limpar todos os dados</button>
+    </div>` : ''}
+  `;
+}
+
+function clearAll() {
+  if (!confirm('Apagar TODOS os registros? Esta ação não pode ser desfeita.')) return;
+  records = [];
+  saveRecords(records);
+  toast('✅ Dados apagados');
+  renderStats(document.getElementById('screen'));
+}
+
+// ── UTILS ─────────────────────────────────────────────────
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' });
+}
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+}
+
+// ── PWA INSTALL ───────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  window._deferredInstall = e;
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'flex';
+});
+
+// ── INIT ──────────────────────────────────────────────────
+showPage('calc');
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
